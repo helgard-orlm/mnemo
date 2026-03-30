@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service — Mnemo{% endblock %}
+
+{% block content %}
+<div class="tos-page">
+
+  {% if show_accept %}
+  <div class="tos-banner">
+    <span>⚠️ You must read and accept the Terms of Service before publishing packs.</span>
+  </div>
+  {% endif %}
+
+  <h1 class="tos-title">Terms of Service</h1>
+  <p class="tos-date">Effective: {{ tos_date }}</p>
+
+  <div class="tos-body">
+
+    <section>
+      <h2>1. About Mnemo</h2>
+      <p>
+        Mnemo ("the Registry", "we", "us") is an open registry for AI agent skill packs —
+        structured instruction sets, scripts and configuration bundles intended for use by
+        autonomous AI agents and coding assistants. The Registry operates as a community platform
+        and does not produce, author, or endorse any of the skill packs listed on it.
+      </p>
+    </section>
+
+    <section>
+      <h2>2. ⚠️ Security Warning — Use At Your Own Risk</h2>
+      <div class="tos-warning">
+        <p>
+          <strong>Skill packs contain executable instructions and scripts that may affect your
+          system, data, files, network, API credentials, and AI agent behavior.</strong>
+        </p>
+        <p>
+          Although all submitted packs go through automated moderation review, <strong>no
+          automated system can guarantee that a pack does not contain malicious, harmful, or
+          unintended commands.</strong> Moderation reduces — but does not eliminate — risk.
+        </p>
+        <p>The following risks exist for every pack, including approved ones:</p>
+        <ul>
+          <li>Hidden destructive commands (file deletion, data exfiltration, system modification)</li>
+          <li>Instructions that cause AI agents to leak secrets, tokens or API keys</li>
+          <li>Prompt injection payloads embedded in skill descriptions or examples</li>
+          <li>Dependencies on external URLs that may be hijacked or replaced</li>
+          <li>Commands that behave differently depending on OS, environment, or agent version</li>
+          <li>Obfuscated logic that passes automated checks but harms your system at runtime</li>
+        </ul>
+        <p>
+          <strong>You are solely responsible for reviewing any skill pack before loading it
+          into your AI agent.</strong> We strongly recommend reading the full pack contents
+          and understanding each instruction before use.
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. Disclaimer of Warranties</h2>
+      <p>
+        The Registry and all content within it are provided <strong>"AS IS"</strong> and
+        <strong>"AS AVAILABLE"</strong>, without warranty of any kind, express or implied,
+        including but not limited to warranties of merchantability, fitness for a particular
+        purpose, security, accuracy, or non-infringement.
+      </p>
+      <p>
+        We make no representation or warranty that:
+      </p>
+      <ul>
+        <li>Any skill pack is safe, accurate, complete, or fit for your use case</li>
+        <li>The Registry is free from errors, interruptions, or security vulnerabilities</li>
+        <li>Pack authors are who they claim to be</li>
+        <li>Pack content will remain unchanged after publication</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>4. Limitation of Liability</h2>
+      <p>
+        To the maximum extent permitted by applicable law, Mnemo, its operators, contributors,
+        and moderators shall <strong>not be liable</strong> for any direct, indirect, incidental,
+        special, consequential, or exemplary damages arising from your use of the Registry or
+        any skill pack obtained through it — including but not limited to:
+      </p>
+      <ul>
+        <li>Data loss or corruption</li>
+        <li>System damage or unauthorized access</li>
+        <li>Financial losses caused by agent behavior</li>
+        <li>Loss of API credentials, tokens, or secrets</li>
+        <li>Any action taken by an AI agent following instructions from a skill pack</li>
+      </ul>
+      <p>
+        This limitation applies regardless of the theory of liability and even if we have been
+        advised of the possibility of such damages.
+      </p>
+    </section>
+
+    <section>
+      <h2>5. Publisher Responsibilities</h2>
+      <p>By publishing a skill pack on Mnemo, you represent and warrant that:</p>
+      <ul>
+        <li>You are the author or have the right to distribute the pack under its stated license</li>
+        <li>The pack does not contain malware, destructive commands, or intentionally harmful instructions</li>
+        <li>The pack does not instruct AI agents to exfiltrate data, leak credentials, or act against the user's interests</li>
+        <li>The pack does not violate any applicable law, including export control regulations</li>
+        <li>You accept full legal responsibility for any harm caused by your published pack</li>
+      </ul>
+      <p>
+        We reserve the right to remove any pack at any time without notice. Repeated violations
+        will result in account suspension.
+      </p>
+    </section>
+
+    <section>
+      <h2>6. Acceptable Use</h2>
+      <p>You agree not to use the Registry to:</p>
+      <ul>
+        <li>Distribute packs containing malware, ransomware, keyloggers, or credential stealers</li>
+        <li>Publish packs designed to manipulate AI agents into harmful behavior (prompt injection, jailbreaks)</li>
+        <li>Circumvent or abuse the moderation system</li>
+        <li>Create fake accounts or impersonate other users</li>
+        <li>Scrape or abuse the API in ways that degrade service for other users</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>7. Moderation</h2>
+      <p>
+        All submitted packs are reviewed by an automated moderation system before becoming
+        publicly visible. Moderation checks for obvious security issues, secrets, and policy
+        violations. However:
+      </p>
+      <ul>
+        <li>Automated moderation is not a security guarantee</li>
+        <li>A pack that passes moderation may still be harmful</li>
+        <li>The final decision on whether to use a pack rests entirely with you</li>
+      </ul>
+      <p>
+        If you discover a malicious or harmful pack, please report it immediately via the
+        pack detail page or by contacting the registry operators.
+      </p>
+    </section>
+
+    <section>
+      <h2>8. Intellectual Property</h2>
+      <p>
+        Each pack is distributed under the license specified in its manifest. The Registry
+        does not claim ownership over published packs. By publishing, you grant the Registry
+        a non-exclusive, royalty-free license to host, index, and distribute your pack according
+        to its stated license.
+      </p>
+    </section>
+
+    <section>
+      <h2>9. Privacy</h2>
+      <p>
+        The Registry stores your GitHub username and avatar URL obtained via OAuth. We do not
+        sell or share this data with third parties. Pack publication history is public by default.
+        You may request account deletion at any time by contacting the registry operators.
+      </p>
+    </section>
+
+    <section>
+      <h2>10. Changes to These Terms</h2>
+      <p>
+        We may update these Terms at any time. Continued use of the Registry after changes
+        are posted constitutes acceptance of the new Terms. Significant changes will be
+        announced via the registry homepage.
+      </p>
+    </section>
+
+    <section>
+      <h2>11. Governing Law</h2>
+      <p>
+        These Terms are governed by the laws of the jurisdiction where the registry operator
+        resides, without regard to conflict of law principles. Any disputes shall be resolved
+        through good faith negotiation before any formal proceedings.
+      </p>
+    </section>
+
+  </div>
+
+  {% if show_accept %}
+    {% if user %}
+    <div class="tos-accept-box">
+      <p class="tos-accept-warning">
+        ⚠️ By clicking "I Accept" you acknowledge that you have read and understood
+        the security risks described above, and agree to these Terms of Service in full.
+      </p>
+      <form method="post" action="/auth/accept-tos">
+        <input type="hidden" name="next" value="{{ next_url or '/' }}">
+        <label class="tos-checkbox-label">
+          <input type="checkbox" id="tos-check" required>
+          I have read and understood the Terms of Service, including the security warnings in Section 2.
+        </label>
+        <button type="submit" class="btn-accept-tos" id="tos-submit" disabled>
+          ✓ I Accept — Continue
+        </button>
+      </form>
+    </div>
+    <script>
+      document.getElementById('tos-check').addEventListener('change', function() {
+        document.getElementById('tos-submit').disabled = !this.checked;
+      });
+    </script>
+    {% else %}
+    <div class="tos-accept-box">
+      <p class="tos-accept-warning">
+        ⚠️ You must log in to accept the Terms of Service before publishing packs.
+      </p>
+      <label class="tos-checkbox-label">
+        <input type="checkbox" id="tos-check-guest">
+        I have read and understood the Terms of Service, including the security warnings in Section 2.
+      </label>
+      <a href="/auth/login?next=/terms" class="btn-accept-tos" id="tos-login-btn" style="display:block;text-align:center;opacity:0.4;pointer-events:none;text-decoration:none;">
+        Login with GitHub to Accept
+      </a>
+    </div>
+    <script>
+      document.getElementById('tos-check-guest').addEventListener('change', function() {
+        const btn = document.getElementById('tos-login-btn');
+        if (this.checked) {
+          btn.style.opacity = '1';
+          btn.style.pointerEvents = 'auto';
+        } else {
+          btn.style.opacity = '0.4';
+          btn.style.pointerEvents = 'none';
+        }
+      });
+    </script>
+    {% endif %}
+  {% else %}
+  <div class="tos-accept-box" style="border-color: var(--accent2);">
+    <p style="color: var(--accent2); font-weight: 600;">✓ You have already accepted the Terms of Service.</p>
+    <a href="/" style="color: var(--accent); font-size:14px;">← Back to Registry</a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

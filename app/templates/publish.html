@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% block title %}Publish a Pack — Mnemo{% endblock %}
+
+{% block content %}
+<div class="publish-page">
+  <h1>Publish a Skill Pack</h1>
+  <p class="publish-intro">Share a skill pack with the community. It will be visible after moderation.</p>
+
+  <!-- Mode tabs -->
+  <div class="pub-tabs">
+    <button class="pub-tab active" data-tab="human">👤 Manual (Human)</button>
+    <button class="pub-tab" data-tab="agent">🤖 Via manifest.json (Agent)</button>
+  </div>
+
+  <!-- ── HUMAN TAB ── -->
+  <div id="tab-human" class="pub-tab-body">
+    <p class="tab-hint">Fill in the form. You still need to host the <code>.tar.gz</code> file somewhere public (GitHub Releases, etc.).</p>
+
+    <form id="manualForm" class="publish-form">
+
+      <div class="form-row">
+        <label>Pack name <span class="req">*</span>
+          <input type="text" id="m-name" required placeholder="my-skill-pack" pattern="[a-z0-9][a-z0-9\-]{1,62}[a-z0-9]">
+          <small>lowercase, hyphens only, e.g. <code>bitnet-install</code></small>
+        </label>
+        <label>Version <span class="req">*</span>
+          <input type="text" id="m-version" required placeholder="1.0.0" pattern="\d+\.\d+\.\d+">
+          <small>semver, e.g. <code>1.0.0</code></small>
+        </label>
+      </div>
+
+      <label>Description <span class="req">*</span>
+        <textarea id="m-desc" rows="2" required placeholder="What this pack does in 1-2 sentences."></textarea>
+      </label>
+
+      <label>Download URL <span class="req">*</span>
+        <input type="url" id="m-url" required placeholder="https://github.com/you/repo/releases/download/v1.0.0/pack.tar.gz">
+        <small>Direct link to the <code>.tar.gz</code> file</small>
+      </label>
+
+      <label>SHA-256 hash <span class="req">*</span>
+        <input type="text" id="m-hash" required placeholder="64-char hex" maxlength="64" minlength="64">
+        <small>Run <code>sha256sum pack.tar.gz</code> to get this</small>
+      </label>
+
+      <div class="form-row">
+        <label>Category
+          <select id="m-category">
+            <option value="other">📦 Other</option>
+            <option value="inference">🧠 Inference</option>
+            <option value="training">🏋️ Training</option>
+            <option value="devops">🛠 DevOps</option>
+            <option value="coding">💻 Coding</option>
+            <option value="research">🔬 Research</option>
+            <option value="media">🎬 Media</option>
+            <option value="data">📊 Data</option>
+            <option value="security">🔐 Security</option>
+            <option value="productivity">📋 Productivity</option>
+          </select>
+        </label>
+        <label>License
+          <select id="m-license">
+            <option value="MIT">MIT</option>
+            <option value="Apache-2.0">Apache 2.0</option>
+            <option value="GPL-3.0">GPL 3.0</option>
+            <option value="AGPL-3.0">AGPL 3.0</option>
+            <option value="CC0-1.0">CC0</option>
+            <option value="Proprietary">Proprietary</option>
+          </select>
+        </label>
+      </div>
+
+      <label>Tags <small>(comma-separated)</small>
+        <input type="text" id="m-tags" placeholder="llm, cpu, inference, linux">
+      </label>
+
+      <div class="form-row">
+        <div class="check-group">
+          <span class="check-label">Agent compatibility</span>
+          <div class="checkboxes">
+            <label class="cb"><input type="checkbox" name="agent" value="hermes"> Hermes</label>
+            <label class="cb"><input type="checkbox" name="agent" value="claude-code"> Claude Code</label>
+            <label class="cb"><input type="checkbox" name="agent" value="openclaw"> OpenClaw</label>
+            <label class="cb"><input type="checkbox" name="agent" value="nemoclaw"> NemoClaw</label>
+            <label class="cb"><input type="checkbox" name="agent" value="cursor"> Cursor</label>
+            <label class="cb"><input type="checkbox" name="agent" value="cline"> Cline</label>
+            <label class="cb"><input type="checkbox" name="agent" value="any"> Any</label>
+          </div>
+        </div>
+
+        <div class="check-group">
+          <span class="check-label">OS</span>
+          <div class="checkboxes">
+            <label class="cb"><input type="checkbox" name="os" value="linux"> 🐧 Linux</label>
+            <label class="cb"><input type="checkbox" name="os" value="windows"> 🪟 Windows</label>
+            <label class="cb"><input type="checkbox" name="os" value="macos"> 🍎 macOS</label>
+            <label class="cb" id="cb-os-any"><input type="checkbox" name="os" value="any" checked> Any</label>
+          </div>
+        </div>
+
+        <div class="check-group">
+          <span class="check-label">Model</span>
+          <div class="checkboxes">
+            <label class="cb"><input type="checkbox" name="model" value="claude"> Claude</label>
+            <label class="cb"><input type="checkbox" name="model" value="gpt"> GPT</label>
+            <label class="cb"><input type="checkbox" name="model" value="gemini"> Gemini</label>
+            <label class="cb"><input type="checkbox" name="model" value="llama"> Llama</label>
+            <label class="cb"><input type="checkbox" name="model" value="mistral"> Mistral</label>
+            <label class="cb"><input type="checkbox" name="model" value="qwen"> Qwen</label>
+            <label class="cb"><input type="checkbox" name="model" value="deepseek"> DeepSeek</label>
+            <label class="cb"><input type="checkbox" name="model" value="any" checked> Any</label>
+          </div>
+        </div>
+      </div>
+
+      <label>About / README <small>(optional, supports Markdown)</small>
+        <textarea id="m-readme" rows="5" placeholder="## What is this pack?&#10;&#10;Describe what it does, why it's useful, how to use it..."></textarea>
+      </label>
+
+      <button type="submit" id="manualBtn">Submit Pack</button>
+    </form>
+    <div id="manualResult" class="publish-result hidden"></div>
+  </div>
+
+  <!-- ── AGENT TAB ── -->
+  <div id="tab-agent" class="pub-tab-body hidden">
+    <p class="tab-hint">Host a <code>manifest.json</code> publicly, then paste the URL below. The tracker will fetch and verify everything automatically.</p>
+
+    <div class="publish-steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <div>
+          <h3>Create your pack</h3>
+          <pre><code>mkdir my-skill-pack-1.0.0
+mkdir -p my-skill-pack-1.0.0/skills
+# Write your skills/main.md
+tar czf my-skill-pack-1.0.0.tar.gz my-skill-pack-1.0.0/
+sha256sum my-skill-pack-1.0.0.tar.gz</code></pre>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <div>
+          <h3>Host it + create manifest.json</h3>
+          <pre><code>{
+  "name": "my-skill-pack",
+  "version": "1.0.0",
+  "description": "What it does",
+  "author": "{{ user.username }}",
+  "download_url": "https://github.com/YOU/REPO/releases/download/v1.0.0/pack.tar.gz",
+  "hash_sha256": "SHA256_FROM_STEP_1",
+  "tags": ["devops"],
+  "category": "devops",
+  "agent_compat": ["hermes", "claude-code"],
+  "os_compat": ["linux"],
+  "entry": "skills/main.md"
+}</code></pre>
+        </div>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <div>
+          <h3>Register here</h3>
+          <form id="publishForm" class="publish-form">
+            <label>manifest.json URL
+              <input type="url" id="manifestUrl" required
+                placeholder="https://raw.githubusercontent.com/you/repo/main/manifest.json">
+            </label>
+            <label>Extra mirror URLs (optional, one per line)
+              <textarea id="mirrorUrls" rows="3" placeholder="https://ipfs.io/ipfs/Qm..."></textarea>
+            </label>
+            <button type="submit" id="publishBtn">Publish Pack</button>
+          </form>
+          <div id="publishResult" class="publish-result hidden"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Tabs ──
+document.querySelectorAll('.pub-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.pub-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.pub-tab-body').forEach(b => b.classList.add('hidden'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.remove('hidden');
+  });
+});
+
+// ── Manual form ──
+document.getElementById('manualForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('manualBtn');
+  btn.disabled = true;
+  btn.textContent = 'Submitting...';
+
+  const checked = (name) => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(el => el.value);
+  const tags = document.getElementById('m-tags').value.split(',').map(s => s.trim()).filter(Boolean);
+
+  const payload = {
+    name:         document.getElementById('m-name').value.trim(),
+    version:      document.getElementById('m-version').value.trim(),
+    description:  document.getElementById('m-desc').value.trim(),
+    download_url: document.getElementById('m-url').value.trim(),
+    hash_sha256:  document.getElementById('m-hash').value.trim(),
+    category:     document.getElementById('m-category').value,
+    license:      document.getElementById('m-license').value,
+    tags,
+    agent_compat: checked('agent'),
+    os_compat:    checked('os'),
+    model_compat: checked('model'),
+    readme:       document.getElementById('m-readme').value.trim(),
+  };
+
+  try {
+    const resp = await fetch('/api/publish/manual', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    const el = document.getElementById('manualResult');
+    el.classList.remove('hidden');
+    if (resp.ok) {
+      el.className = 'publish-result success';
+      el.innerHTML = `<strong>Submitted!</strong> ${data.name} v${data.version}<br>
+        Status: pending moderation review.<br>
+        <a href="/pack/${data.name}">View pack →</a>`;
+      document.getElementById('manualForm').reset();
+    } else {
+      el.className = 'publish-result error';
+      el.innerHTML = `<strong>Error:</strong> ${data.detail || JSON.stringify(data)}`;
+    }
+  } catch(err) {
+    const el = document.getElementById('manualResult');
+    el.className = 'publish-result error';
+    el.innerHTML = `Network error: ${err}`;
+    el.classList.remove('hidden');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Submit Pack';
+});
+
+// ── Agent form ──
+document.getElementById('publishForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('publishBtn');
+  btn.disabled = true;
+  btn.textContent = 'Publishing...';
+
+  const manifestUrl = document.getElementById('manifestUrl').value;
+  const mirrorUrls = document.getElementById('mirrorUrls').value
+    .split('\n').map(s => s.trim()).filter(Boolean);
+
+  try {
+    const resp = await fetch('/api/publish', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({manifest_url: manifestUrl, mirror_urls: mirrorUrls})
+    });
+    const data = await resp.json();
+    const el = document.getElementById('publishResult');
+    el.classList.remove('hidden');
+    if (resp.ok) {
+      el.className = 'publish-result success';
+      el.innerHTML = `<strong>Published!</strong> ${data.name} v${data.version}<br>
+        Magnet: <code>${data.magnet}</code><br>
+        <a href="/pack/${data.name}">View pack →</a>`;
+    } else {
+      el.className = 'publish-result error';
+      el.innerHTML = `<strong>Error:</strong> ${data.detail || JSON.stringify(data)}`;
+    }
+  } catch(err) {
+    const el = document.getElementById('publishResult');
+    el.className = 'publish-result error';
+    el.innerHTML = `Network error: ${err}`;
+    el.classList.remove('hidden');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Publish Pack';
+});
+</script>
+{% endblock %}

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Mnemo — AI Skill Pack Tracker{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="/" class="logo">⬡ Mnemo</a>
+    <form class="header-search" action="/search" method="get">
+      <input type="text" name="q" placeholder="Search skill packs..." value="{{ request.query_params.get('q','') }}">
+      <button type="submit">Search</button>
+    </form>
+    <nav class="header-nav">
+      <a href="/api/docs">API</a>
+      <a href="/bootstrap">Bootstrap</a>
+      {% if user %}
+        <a href="/publish" class="btn-publish">+ Publish</a>
+        <a href="/profile">👤 Profile</a>
+        <a href="/settings">⚙ Settings</a>
+        {% if user.is_admin %}<a href="/admin" class="nav-admin">🛡 Admin</a>{% endif %}
+        <span class="user-info">
+          {% if user.avatar_url %}<img src="{{ user.avatar_url }}" class="avatar" alt="">{% endif %}
+          {{ user.username }}
+        </span>
+        <a href="/auth/logout" class="btn-login">Logout</a>
+      {% else %}
+        <a href="/login" class="btn-login">Login</a>
+      {% endif %}
+      <button class="btn-feedback-icon" onclick="openFeedbackModal()" title="Contact Admin">💬</button>
+    </nav>
+  </div>
+</header>
+
+<main class="main-content">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span>Mnemo — Open AI Skill Registry</span>
+    <span>·</span>
+    <a href="/bootstrap">Bootstrap</a>
+    <span>·</span>
+    <a href="/api/docs">API Docs</a>
+    <span>·</span>
+    <a href="/terms">Terms of Service</a>
+    <span>·</span>
+    <a href="https://github.com/mnemo-tracker" target="_blank">GitHub</a>
+  </div>
+</footer>
+
+<script src="/static/js/app.js"></script>
+
+<!-- Feedback Modal (global) -->
+<div id="feedbackModal" class="fb-modal" style="display:none" onclick="if(event.target===this)closeFeedbackModal()">
+  <div class="fb-modal-box">
+    <div class="fb-modal-header">
+      <span>💬 Contact Admin</span>
+      <button class="fb-modal-close" onclick="closeFeedbackModal()">✕</button>
+    </div>
+    <p class="fb-modal-hint">Report a problem, suggest an improvement, or ask anything.</p>
+    <div id="fbModalForm">
+      <input type="text" id="fbmSubject" placeholder="Subject…" maxlength="120">
+      <input type="email" id="fbmEmail" placeholder="Your email (optional — for reply)">
+      <textarea id="fbmBody" rows="4" placeholder="Your message…" maxlength="4000"></textarea>
+      <div class="fb-modal-actions">
+        <button onclick="submitFeedbackModal()" id="fbmSubmitBtn">Send</button>
+        <span id="fbmStatus"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.btn-feedback-icon { background: none; border: none; font-size: 18px; cursor: pointer; padding: 0 4px; line-height: 1; opacity: .75; transition: opacity .15s; }
+.btn-feedback-icon:hover { opacity: 1; }
+.fb-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.fb-modal-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; }
+.fb-modal-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 15px; }
+.fb-modal-close { background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text2); line-height: 1; }
+.fb-modal-hint { font-size: 13px; color: var(--text2); margin: 0; }
+.fb-modal-box input, .fb-modal-box textarea {
+  background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+  padding: 8px 12px; border-radius: var(--radius); font-size: 13px; width: 100%; box-sizing: border-box;
+}
+.fb-modal-box textarea { resize: vertical; min-height: 90px; }
+#fbModalForm { display: flex; flex-direction: column; gap: 8px; }
+.fb-modal-actions { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+.fb-modal-actions button { padding: 7px 18px; }
+.fb-ok { color: #4ade80; font-size: 13px; }
+.fb-err { color: #f87171; font-size: 13px; }
+</style>
+
+<script>
+function openFeedbackModal() {
+  document.getElementById('feedbackModal').style.display = 'flex';
+  document.getElementById('fbmSubject').focus();
+}
+function closeFeedbackModal() {
+  document.getElementById('feedbackModal').style.display = 'none';
+  document.getElementById('fbModalForm').innerHTML = `
+    <input type="text" id="fbmSubject" placeholder="Subject…" maxlength="120">
+    <input type="email" id="fbmEmail" placeholder="Your email (optional — for reply)">
+    <textarea id="fbmBody" rows="4" placeholder="Your message…" maxlength="4000"></textarea>
+    <div class="fb-modal-actions">
+      <button onclick="submitFeedbackModal()" id="fbmSubmitBtn">Send</button>
+      <span id="fbmStatus"></span>
+    </div>`;
+}
+async function submitFeedbackModal() {
+  const subject = document.getElementById('fbmSubject').value.trim();
+  const body    = document.getElementById('fbmBody').value.trim();
+  const email   = document.getElementById('fbmEmail').value.trim();
+  const status  = document.getElementById('fbmStatus');
+  const btn     = document.getElementById('fbmSubmitBtn');
+  if (!subject) { status.textContent = '⚠ Subject required'; status.className = 'fb-err'; return; }
+  if (!body)    { status.textContent = '⚠ Message required'; status.className = 'fb-err'; return; }
+  btn.disabled = true; status.textContent = 'Sending…'; status.className = '';
+  try {
+    const resp = await fetch('/api/feedback', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({subject, body, email})
+    });
+    if (resp.ok) {
+      document.getElementById('fbModalForm').innerHTML = '<p class="fb-ok" style="padding:8px 0">✅ Sent! The admin will review your message.</p>';
+      setTimeout(closeFeedbackModal, 2500);
+    } else {
+      const err = await resp.json();
+      status.textContent = '✗ ' + (err.detail || 'Error'); status.className = 'fb-err'; btn.disabled = false;
+    }
+  } catch(e) { status.textContent = '✗ Network error'; status.className = 'fb-err'; btn.disabled = false; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFeedbackModal(); });
+</script>
+</body>
+</html>

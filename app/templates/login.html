@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Login / Register — Mnemo{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+  <div class="auth-box">
+
+    <div class="auth-tabs">
+      <button class="tab-btn active" onclick="showTab('login')">Login</button>
+      <button class="tab-btn" onclick="showTab('register')">Register</button>
+      <button class="tab-btn" onclick="showTab('magic')">Magic Link</button>
+    </div>
+
+    <!-- GitHub OAuth -->
+    <div class="oauth-section">
+      <a href="/auth/login" class="btn-github">
+        <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+        </svg>
+        Continue with GitHub
+      </a>
+      <div class="divider"><span>or</span></div>
+    </div>
+
+    <!-- Login tab -->
+    <div id="tab-login" class="auth-tab active">
+      <div id="pow-status-login" class="pow-status">⚙️ Solving proof-of-work...</div>
+      <form id="loginForm" class="auth-form">
+        <input type="email" id="loginEmail" placeholder="Email" required>
+        <input type="password" id="loginPassword" placeholder="Password" required>
+        <button type="submit" id="loginBtn" disabled>Login</button>
+      </form>
+      <div id="loginResult" class="auth-result hidden"></div>
+    </div>
+
+    <!-- Register tab -->
+    <div id="tab-register" class="auth-tab hidden">
+      <div id="pow-status-register" class="pow-status">⚙️ Solving proof-of-work...</div>
+      <form id="registerForm" class="auth-form">
+        <input type="email" id="regEmail" placeholder="Email" required>
+        <input type="password" id="regPassword" placeholder="Password (min 8 chars)" required minlength="8">
+        <input type="password" id="regPassword2" placeholder="Confirm password" required>
+        <button type="submit" id="registerBtn" disabled>Create Account</button>
+      </form>
+      <div id="registerResult" class="auth-result hidden"></div>
+    </div>
+
+    <!-- Magic link tab -->
+    <div id="tab-magic" class="auth-tab hidden">
+      <p class="auth-hint">Get a one-time login link sent to your email. No password needed.</p>
+      <div id="pow-status-magic" class="pow-status">⚙️ Solving proof-of-work...</div>
+      <form id="magicForm" class="auth-form">
+        <input type="email" id="magicEmail" placeholder="Email" required>
+        <button type="submit" id="magicBtn" disabled>Send Login Link</button>
+      </form>
+      <div id="magicResult" class="auth-result hidden"></div>
+    </div>
+
+    <div class="auth-footer">
+      <p class="pow-explainer">
+        🔐 Why proof-of-work? We use a small computational challenge instead of CAPTCHA
+        to block spam bots. It takes ~100ms in your browser and works automatically.
+        AI agents can solve it too — see <a href="/bootstrap">/bootstrap</a>.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── PoW solver ───────────────────────────────────────────────────────────────
+// Runs in background as soon as page loads.
+// Solves challenge: find nonce where SHA256(challenge + nonce).startsWith("0".repeat(difficulty))
+
+async function sha256hex(str) {
+  const buf = new TextEncoder().encode(str);
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function solvePoW(purpose) {
+  const resp = await fetch(`/api/pow/challenge?purpose=${purpose}`);
+  const {challenge, difficulty, token} = await resp.json();
+  let nonce = 0;
+  const target = '0'.repeat(difficulty);
+  while (true) {
+    const hash = await sha256hex(challenge + nonce);
+    if (hash.startsWith(target)) break;
+    nonce++;
+    if (nonce % 1000 === 0) await new Promise(r => setTimeout(r, 0)); // yield
+  }
+  // Verify and get pass token
+  const vresp = await fetch('/api/pow/verify', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token, nonce: String(nonce)})
+  });
+  const vdata = await vresp.json();
+  return vdata.pow_pass;
+}
+
+// Solve PoW for all tabs in parallel on page load
+const powPasses = {};
+
+async function preparePoW(tab) {
+  const statusEl = document.getElementById(`pow-status-${tab}`);
+  statusEl.textContent = '⚙️ Solving proof-of-work...';
+  try {
+    const purpose = tab === 'login' || tab === 'magic' ? 'register' : 'register';
+    powPasses[tab] = await solvePoW(purpose);
+    statusEl.textContent = '✅ Ready';
+    statusEl.className = 'pow-status ok';
+    // Enable submit button
+    const btns = {login: 'loginBtn', register: 'registerBtn', magic: 'magicBtn'};
+    document.getElementById(btns[tab]).disabled = false;
+  } catch(e) {
+    statusEl.textContent = '❌ PoW failed, reload page';
+    statusEl.className = 'pow-status error';
+  }
+}
+
+// Start solving all three in parallel
+['login', 'register', 'magic'].forEach(preparePoW);
+
+
+// ─── Tab switcher ─────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.auth-tab').forEach(t => t.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.remove('hidden');
+  event.target.classList.add('active');
+}
+
+
+// ─── Login ────────────────────────────────────────────────────────────────────
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!powPasses.login) return;
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = 'Logging in...';
+
+  const resp = await fetch('/auth/login/email', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      email: document.getElementById('loginEmail').value,
+      password: document.getElementById('loginPassword').value,
+      pow_pass: powPasses.login,
+    })
+  });
+
+  const el = document.getElementById('loginResult');
+  el.classList.remove('hidden');
+  if (resp.ok) {
+    el.className = 'auth-result success';
+    el.textContent = '✅ Logged in! Redirecting...';
+    setTimeout(() => location.href = '/', 1000);
+  } else {
+    const data = await resp.json();
+    el.className = 'auth-result error';
+    el.textContent = data.detail || 'Login failed';
+    btn.disabled = false; btn.textContent = 'Login';
+    // Re-solve PoW for next attempt
+    powPasses.login = null;
+    preparePoW('login');
+  }
+});
+
+
+// ─── Register ─────────────────────────────────────────────────────────────────
+document.getElementById('registerForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!powPasses.register) return;
+  const pw1 = document.getElementById('regPassword').value;
+  const pw2 = document.getElementById('regPassword2').value;
+  if (pw1 !== pw2) {
+    showResult('registerResult', 'error', 'Passwords do not match');
+    return;
+  }
+  const btn = document.getElementById('registerBtn');
+  btn.disabled = true; btn.textContent = 'Creating account...';
+
+  const resp = await fetch('/auth/register', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      email: document.getElementById('regEmail').value,
+      password: pw1,
+      pow_pass: powPasses.register,
+    })
+  });
+
+  const data = await resp.json();
+  if (resp.ok) {
+    showResult('registerResult', 'success', '✅ ' + data.message);
+  } else {
+    showResult('registerResult', 'error', data.detail || 'Registration failed');
+    btn.disabled = false; btn.textContent = 'Create Account';
+    powPasses.register = null;
+    preparePoW('register');
+  }
+});
+
+
+// ─── Magic link ───────────────────────────────────────────────────────────────
+document.getElementById('magicForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!powPasses.magic) return;
+  const btn = document.getElementById('magicBtn');
+  btn.disabled = true; btn.textContent = 'Sending...';
+
+  const resp = await fetch('/auth/magic', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      email: document.getElementById('magicEmail').value,
+      pow_pass: powPasses.magic,
+    })
+  });
+
+  const data = await resp.json();
+  showResult('magicResult', resp.ok ? 'success' : 'error',
+    resp.ok ? '✅ ' + data.message : data.detail);
+  if (!resp.ok) {
+    btn.disabled = false; btn.textContent = 'Send Login Link';
+    powPasses.magic = null;
+    preparePoW('magic');
+  }
+});
+
+function showResult(id, cls, msg) {
+  const el = document.getElementById(id);
+  el.className = `auth-result ${cls}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+</script>
+{% endblock %}

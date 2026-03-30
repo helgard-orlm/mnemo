@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}My Profile — Mnemo{% endblock %}
+{% block content %}
+<div class="profile-wrap">
+
+  <!-- Header -->
+  <div class="profile-header">
+    {% if user.avatar_url %}
+      <img src="{{ user.avatar_url }}" class="profile-avatar" alt="">
+    {% endif %}
+    <div class="profile-info">
+      <h1>{{ user.username }}</h1>
+      <div class="profile-meta">
+        <span>Joined <span id="joinedDate">—</span></span>
+        {% if user.is_admin %}<span class="badge-admin">⚙ Admin</span>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="profile-stats" id="profileStats">
+    <div class="stat-card"><span class="stat-val" id="ps-packs">—</span><span class="stat-lbl">Live Packs</span></div>
+    <div class="stat-card"><span class="stat-val" id="ps-dl">—</span><span class="stat-lbl">Total Downloads</span></div>
+    <div class="stat-card"><span class="stat-val" id="ps-tokens">—</span><span class="stat-lbl">Active Tokens</span></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="admin-tabs">
+    <button class="tab-btn active" onclick="showTab('packs')">📦 My Packs</button>
+    <button class="tab-btn" onclick="showTab('account')">👤 Account</button>
+  </div>
+
+  <!-- Packs tab -->
+  <div id="tab-packs" class="tab-content">
+    <p class="tab-hint">Packs you have published. You can delete them anytime.</p>
+    <div id="packsList"></div>
+  </div>
+
+  <!-- Account tab -->
+  <div id="tab-account" class="tab-content" style="display:none">
+    <div class="account-section">
+      <h3>Account Details</h3>
+      <table class="detail-table">
+        <tr><td>Username</td><td>{{ user.username }}</td></tr>
+        <tr><td>GitHub ID</td><td>{{ user.github_id }}</td></tr>
+        <tr><td>Auth via</td><td id="authProvider">—</td></tr>
+        <tr><td>ToS accepted</td><td id="tosStatus">—</td></tr>
+      </table>
+    </div>
+
+    <div class="account-section">
+      <h3>API Tokens</h3>
+      <p class="tab-hint">Manage tokens at <a href="/settings">⚙ Settings</a>.</p>
+    </div>
+
+    <div class="account-section danger-zone">
+      <h3>⚠ Danger Zone</h3>
+      <p>Deleting your account will remove all your packs, tokens and ratings. This cannot be undone.</p>
+      <button class="btn-danger" onclick="showDeleteForm()">Delete My Account</button>
+      <div id="deleteForm" style="display:none;margin-top:12px">
+        <p>Type <strong>DELETE</strong> to confirm:</p>
+        <input type="text" id="deleteConfirm" placeholder="DELETE">
+        <button class="btn-danger" onclick="deleteAccount()" style="margin-left:8px">Confirm Delete</button>
+        <button onclick="document.getElementById('deleteForm').style.display='none'" style="margin-left:4px">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<style>
+.profile-wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+.profile-header { display: flex; gap: 20px; align-items: center; margin-bottom: 24px; }
+.profile-avatar { width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--border); }
+.profile-info h1 { margin: 0 0 6px; }
+.profile-meta { display: flex; gap: 12px; align-items: center; font-size: 14px; color: var(--text2); }
+.badge-admin { background: #7c3aed; color: #fff; padding: 2px 9px; border-radius: 12px; font-size: 12px; }
+.profile-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+.stat-val { display: block; font-size: 26px; font-weight: 700; color: var(--accent); }
+.stat-lbl { font-size: 12px; color: var(--text2); }
+.admin-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tab-btn { background: var(--bg2); border: 1px solid var(--border); padding: 7px 18px; border-radius: var(--radius); cursor: pointer; font-size: 14px; }
+.tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tab-hint { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+.pack-row { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
+.pack-row-info { flex: 1; }
+.pack-row-name { font-weight: 600; font-size: 15px; }
+.pack-row-name a { color: var(--text); text-decoration: none; }
+.pack-row-name a:hover { color: var(--accent); }
+.pack-row-meta { font-size: 12px; color: var(--text2); margin-top: 3px; }
+.badge-ok { background: #16a34a; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-pending { background: #d97706; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-rejected { background: #dc2626; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-dead { background: #6b7280; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.btn-sm { padding: 4px 10px; font-size: 12px; border-radius: var(--radius); border: 1px solid var(--border); cursor: pointer; background: var(--bg3); color: var(--text); }
+.btn-danger { background: #dc2626; color: #fff; border: none; padding: 6px 14px; border-radius: var(--radius); cursor: pointer; font-size: 13px; }
+.account-section { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+.account-section h3 { margin: 0 0 12px; }
+.detail-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.detail-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.detail-table td:first-child { color: var(--text2); width: 140px; }
+.danger-zone { border-color: #dc2626; }
+.danger-zone h3 { color: #dc2626; }
+#deleteConfirm { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: var(--radius); }
+</style>
+
+<script>
+async function loadMe() {
+  const d = await fetch('/api/profile/me').then(r => r.json());
+  document.getElementById('ps-packs').textContent = d.live_packs;
+  document.getElementById('ps-dl').textContent = d.total_downloads;
+  document.getElementById('ps-tokens').textContent = d.active_tokens;
+  document.getElementById('joinedDate').textContent = d.created_at ? d.created_at.slice(0,10) : '—';
+  document.getElementById('authProvider').textContent = d.auth_provider || 'github';
+  document.getElementById('tosStatus').textContent = d.tos_accepted ? '✅ Yes' : '❌ No';
+}
+
+async function loadPacks() {
+  const d = await fetch('/api/profile/packs').then(r => r.json());
+  const container = document.getElementById('packsList');
+  if (!d.packs.length) {
+    container.innerHTML = '<p style="color:var(--text2)">No packs yet. <a href="/publish">Publish your first pack →</a></p>';
+    return;
+  }
+  container.innerHTML = d.packs.map(p => {
+    const modBadge = p.mod_status === 'approved' ? `<span class="badge-ok">approved</span>`
+      : p.mod_status === 'rejected' ? `<span class="badge-rejected">rejected</span>`
+      : `<span class="badge-pending">pending review</span>`;
+    const deadBadge = p.dead_since ? `<span class="badge-dead">dead</span>` : '';
+    return `<div class="pack-row">
+      <div class="pack-row-info">
+        <div class="pack-row-name"><a href="/pack/${p.name}">${p.name}</a> <span style="font-size:12px;color:var(--text2)">v${p.version}</span></div>
+        <div class="pack-row-meta">
+          ${modBadge} ${deadBadge}
+          · ${p.downloads} downloads
+          · ⭐ ${p.rating_avg ? p.rating_avg.toFixed(1) : '—'} (${p.rating_count})
+          · Published ${p.published_at ? p.published_at.slice(0,10) : '—'}
+        </div>
+        ${p.mod_summary ? `<div style="font-size:12px;color:var(--text2);margin-top:4px">Review note: ${p.mod_summary}</div>` : ''}
+      </div>
+      <button class="btn-sm btn-danger" onclick="deletePack(${p.id}, '${p.name}')">🗑 Delete</button>
+    </div>`;
+  }).join('');
+}
+
+async function deletePack(id, name) {
+  if (!confirm(`Delete pack "${name}"? This cannot be undone.`)) return;
+  const r = await fetch(`/api/profile/packs/${id}/delete`, {method: 'POST'});
+  if (r.ok) { loadPacks(); loadMe(); }
+  else { const d = await r.json(); alert(d.detail || 'Error'); }
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = '';
+  event.target.classList.add('active');
+}
+
+function showDeleteForm() {
+  document.getElementById('deleteForm').style.display = 'block';
+}
+
+async function deleteAccount() {
+  const confirm_str = document.getElementById('deleteConfirm').value;
+  if (confirm_str !== 'DELETE') { alert('Type DELETE exactly'); return; }
+  const r = await fetch('/api/profile/delete-account', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({confirm: 'DELETE'})
+  });
+  if (r.ok) { window.location.href = '/'; }
+  else { const d = await r.json(); alert(d.detail || 'Error'); }
+}
+
+loadMe();
+loadPacks();
+</script>
+{% endblock %}

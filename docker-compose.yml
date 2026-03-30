@@ -1,0 +1,39 @@
+services:
+  mnemo2:
+    build: .
+    image: mnemo2:latest
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:////app/data/mnemo2.db
+    # Traefik labels work only WITHOUT network_mode:host.
+    # If you use network_mode:host, configure Traefik via a dynamic file config instead.
+    # See docs/traefik.md for details.
+    network_mode: host
+
+  mnemo2-cron:
+    build: .
+    image: mnemo2:latest
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/mnemo2.db
+      - OLLAMA_URL=${OLLAMA_URL:-http://127.0.0.1:11434}
+      - MEILISEARCH_URL=${MEILISEARCH_URL:-http://127.0.0.1:7700}
+      - MEILISEARCH_KEY=${MEILISEARCH_KEY:-}
+      - SCAN_ENABLED=false
+    network_mode: host
+    entrypoint: >
+      sh -c "while true; do
+        echo '[cron] dead link check';
+        python3 -m app.workers.dead_link_checker;
+        echo '[cron] search index sync';
+        python3 -m app.workers.search_indexer;
+        echo '[cron] torrent cleanup';
+        python3 -m app.workers.torrent_cleanup;
+        sleep 3600;
+      done"

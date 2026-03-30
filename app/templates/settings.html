@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Settings — Mnemo{% endblock %}
+
+{% block content %}
+<div class="settings-page">
+  <h1>⚙ Settings</h1>
+
+  <section class="settings-section">
+    <h2>API Tokens</h2>
+    <p class="settings-desc">
+      Create a token to let AI agents (Claude Code, Hermes, etc.) publish packs
+      without browser login. <strong>Treat tokens like passwords.</strong>
+    </p>
+
+    <div class="token-create-box">
+      <input type="text" id="tokenName" placeholder="Token name, e.g. Windows Claude" maxlength="64">
+      <button onclick="createToken()" class="btn-publish">Create Token</button>
+    </div>
+
+    <div id="newTokenBox" class="new-token-box" style="display:none">
+      <p>✅ Token created. Copy it now — it will not be shown again:</p>
+      <div class="token-value-row">
+        <code id="newTokenValue"></code>
+        <button onclick="copyNewToken()" class="btn-copy">Copy</button>
+      </div>
+    </div>
+
+    <h3>Your Tokens</h3>
+    <div id="tokensList" class="tokens-list">
+      <p class="muted">Loading...</p>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>How to use a token</h2>
+    <pre class="code-block"># Publish a pack from CLI (no browser needed)
+curl -X POST {{ base_url }}/api/publish \
+  -H "Authorization: Bearer mnemo_...ERE" \
+  -H "Content-Type: application/json" \
+  -d '{"manifest_url": "https://your-host/manifest.json"}'
+
+# Or use the manual publish API
+curl -X POST {{ base_url }}/api/publish/manual \
+  -H "Authorization: Bearer mnemo_YOUR_TOKEN_HERE" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"my-pack","version":"1.0.0","description":"...","download_url":"...","hash_sha256":"..."}'</pre>
+  </section>
+</div>
+
+<script>
+async function loadTokens() {
+  const res = await fetch('/api/tokens');
+  if (!res.ok) { document.getElementById('tokensList').innerHTML = '<p class="muted">Error loading tokens</p>'; return; }
+  const data = await res.json();
+  const list = document.getElementById('tokensList');
+  if (!data.tokens.length) {
+    list.innerHTML = '<p class="muted">No tokens yet.</p>';
+    return;
+  }
+  list.innerHTML = data.tokens.map(t => `
+    <div class="token-row ${t.revoked ? 'revoked' : ''}">
+      <div class="token-info">
+        <span class="token-name">${t.name || '(unnamed)'}</span>
+        <span class="token-preview">${t.token_preview}</span>
+        <span class="token-meta">Created: ${t.created_at ? t.created_at.slice(0,10) : '—'} · Last used: ${t.last_used ? t.last_used.slice(0,10) : 'never'}</span>
+      </div>
+      ${t.revoked
+        ? '<span class="badge-revoked">Revoked</span>'
+        : `<button onclick="revokeToken(${t.id})" class="btn-revoke">Revoke</button>`}
+    </div>
+  `).join('');
+}
+
+async function createToken() {
+  const name = document.getElementById('tokenName').value.trim();
+  const res = await fetch('/api/tokens', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name})
+  });
+  if (!res.ok) {
+    const err = await res.json();
+    alert('Error: ' + (err.detail || 'Unknown error'));
+    return;
+  }
+  const data = await res.json();
+  document.getElementById('newTokenValue').textContent = data.token;
+  document.getElementById('newTokenBox').style.display = 'block';
+  document.getElementById('tokenName').value = '';
+  loadTokens();
+}
+
+function copyNewToken() {
+  const val = document.getElementById('newTokenValue').textContent;
+  navigator.clipboard.writeText(val).then(() => {
+    const btn = document.querySelector('.btn-copy');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 2000);
+  });
+}
+
+async function revokeToken(id) {
+  if (!confirm('Revoke this token? This cannot be undone.')) return;
+  const res = await fetch(`/api/tokens/${id}`, {method: 'DELETE'});
+  if (res.ok) loadTokens();
+  else alert('Error revoking token');
+}
+
+loadTokens();
+</script>
+{% endblock %}

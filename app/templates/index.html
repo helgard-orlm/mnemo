@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Mnemo — AI Agent Skill Pack Tracker{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-inner">
+    <h1>AI Agent Skill Registry</h1>
+    <p class="hero-sub">Skill packs for AI agents. Search, download, publish. No account needed to use.</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">{{ total_packs }}</span><span class="stat-label">packs</span></div>
+      <div class="stat"><span class="stat-num">{{ total_authors }}</span><span class="stat-label">authors</span></div>
+      <div class="stat"><span class="stat-num">{{ total_downloads }}</span><span class="stat-label">downloads</span></div>
+    </div>
+    <div class="hero-bootstrap">
+      <code>curl {{ base_url }}/bootstrap</code>
+      <button onclick="copyBootstrap()" class="btn-copy">Copy</button>
+    </div>
+  </div>
+</section>
+
+<section class="filter-bar">
+  <div class="filter-group">
+    <span class="filter-label">Category</span>
+    <div class="filter-chips" id="filter-category">
+      <button class="chip active" data-val="">All</button>
+      <button class="chip" data-val="inference">🧠 Inference</button>
+      <button class="chip" data-val="training">🏋️ Training</button>
+      <button class="chip" data-val="devops">🛠 DevOps</button>
+      <button class="chip" data-val="coding">💻 Coding</button>
+      <button class="chip" data-val="research">🔬 Research</button>
+      <button class="chip" data-val="media">🎬 Media</button>
+      <button class="chip" data-val="data">📊 Data</button>
+      <button class="chip" data-val="security">🔐 Security</button>
+      <button class="chip" data-val="productivity">📋 Productivity</button>
+      <button class="chip" data-val="other">📦 Other</button>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <span class="filter-label">Agent</span>
+    <div class="filter-chips" id="filter-agent">
+      <button class="chip active" data-val="">Any</button>
+      <button class="chip" data-val="hermes">Hermes</button>
+      <button class="chip" data-val="openclaw">OpenClaw</button>
+      <button class="chip" data-val="nemoclaw">NemoClaw</button>
+      <button class="chip" data-val="claude-code">Claude Code</button>
+      <button class="chip" data-val="cursor">Cursor</button>
+      <button class="chip" data-val="cline">Cline</button>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <span class="filter-label">OS</span>
+    <div class="filter-chips" id="filter-os">
+      <button class="chip active" data-val="">Any</button>
+      <button class="chip" data-val="linux">🐧 Linux</button>
+      <button class="chip" data-val="windows">🪟 Windows</button>
+      <button class="chip" data-val="macos">🍎 macOS</button>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <span class="filter-label">Model</span>
+    <div class="filter-chips" id="filter-model">
+      <button class="chip active" data-val="">Any</button>
+      <button class="chip" data-val="claude">Claude</button>
+      <button class="chip" data-val="gpt">GPT</button>
+      <button class="chip" data-val="gemini">Gemini</button>
+      <button class="chip" data-val="llama">Llama</button>
+      <button class="chip" data-val="mistral">Mistral</button>
+      <button class="chip" data-val="qwen">Qwen</button>
+      <button class="chip" data-val="deepseek">DeepSeek</button>
+    </div>
+  </div>
+</section>
+
+<section class="pack-list-section">
+  <div class="pack-list-header">
+    <h2 id="packs-title">Top Packs</h2>
+    <span id="packs-count" class="results-count"></span>
+  </div>
+  <div id="pack-list" class="pack-list">
+    <div class="loading">Loading...</div>
+  </div>
+</section>
+
+<script>
+// Filter state
+const filters = { category: '', agent: '', os: '', model: '' };
+
+// Wire up chip groups
+document.querySelectorAll('.filter-chips').forEach(group => {
+  const key = group.id.replace('filter-', '');
+  group.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      group.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      filters[key] = chip.dataset.val;
+      loadPacks();
+    });
+  });
+});
+
+async function loadPacks() {
+  document.getElementById('pack-list').innerHTML = '<div class="loading">Loading...</div>';
+  const params = new URLSearchParams({ limit: 30 });
+  if (filters.category) params.set('category', filters.category);
+  if (filters.agent)    params.set('agent', filters.agent);
+  if (filters.os)       params.set('os', filters.os);
+  if (filters.model)    params.set('model', filters.model);
+
+  const resp = await fetch('/api/search?' + params.toString());
+  const data = await resp.json();
+
+  document.getElementById('packs-count').textContent =
+    data.total ? `${data.total} pack${data.total !== 1 ? 's' : ''}` : '';
+
+  if (!data.results.length) {
+    document.getElementById('pack-list').innerHTML =
+      '<div class="empty-state"><p>No packs match these filters.</p><p>Be the first to <a href="/publish">publish</a>!</p></div>';
+    return;
+  }
+
+  document.getElementById('pack-list').innerHTML = data.results.map(p => `
+    <div class="pack-row${p.is_pinned ? ' pack-pinned' : ''}">
+      <div class="pack-main">
+        <a href="/pack/${p.name}" class="pack-name">${p.name}</a>
+        <span class="pack-version">v${p.version}</span>
+        ${p.is_pinned ? '<span class="badge pin-badge" title="Pinned by admin">📌</span>' : ''}
+        ${p.dead_since ? '<span class="badge dead">dead</span>' : ''}
+        ${p.category && p.category !== 'other' ? `<span class="badge cat-badge">${p.category}</span>` : ''}
+        <p class="pack-desc">${p.description.slice(0,120)}${p.description.length > 120 ? '…' : ''}</p>
+        <div class="pack-tags">
+          ${(p.tags||[]).map(t => `<a href="/search?tags=${t}" class="tag">${t}</a>`).join('')}
+          ${(p.agent_compat||[]).map(a => `<span class="tag agent-tag">${a}</span>`).join('')}
+          ${(p.os_compat||[]).filter(o=>o!=='any').map(o => `<span class="tag os-tag">${o}</span>`).join('')}
+        </div>
+      </div>
+      <div class="pack-meta">
+        <div class="pack-rating">${p.rating_avg ? '★ ' + p.rating_avg.toFixed(1) + ' (' + p.rating_count + ')' : '<span class="no-ratings">no ratings</span>'}</div>
+        <div class="pack-downloads">↓ ${p.downloads_total || 0}</div>
+        <div class="pack-author">by ${p.author}</div>
+        <div class="pack-actions">
+          ${p.bt_magnet ? `<a href="${p.bt_magnet}" class="btn-bt" title="BitTorrent magnet">🧲 Human</a>` : ''}
+          <button onclick="copyMagnet('${p.name}', this)" class="btn-magnet-ai" title="Copy mnemo:// URI for AI agents">🤖 AI Agent</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+loadPacks();
+
+function copyBootstrap() {
+  navigator.clipboard.writeText('curl {{ base_url }}/bootstrap');
+  const btn = document.querySelector('.btn-copy');
+  btn.textContent = 'Copied!';
+  setTimeout(() => btn.textContent = 'Copy', 2000);
+}
+
+async function copyMagnet(name, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/resolve/' + name);
+    const d = await r.json();
+    await navigator.clipboard.writeText(d.magnet);
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  } catch(e) {
+    btn.textContent = '✗ Error';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  }
+}
+</script>
+{% endblock %}

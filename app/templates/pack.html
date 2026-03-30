@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}{{ pack.name }} v{{ pack.version }} — Mnemo{% endblock %}
+
+{% block content %}
+<div class="pack-page">
+  <div class="pack-header">
+    <div class="pack-title-row">
+      <h1 class="pack-title">{{ pack.name }}</h1>
+      <span class="pack-version-badge">v{{ pack.version }}</span>
+      {% if pack.dead_since %}<span class="badge dead">DEAD LINK</span>{% endif %}
+    </div>
+    <p class="pack-desc-full">{{ pack.description }}</p>
+
+    <div class="pack-info-row">
+      <span>by <strong>{{ pack.author }}</strong></span>
+      <span>·</span>
+      <span>{{ pack.license }}</span>
+      <span>·</span>
+      <span>published {{ pack.published_at[:10] }}</span>
+      {% if pack.rating_avg %}
+      <span>·</span>
+      <span>★ {{ "%.1f"|format(pack.rating_avg) }} ({{ pack.rating_count }} ratings)</span>
+      {% endif %}
+      <span>·</span>
+      <span>↓ {{ pack.downloads_total or 0 }} downloads</span>
+    </div>
+  </div>
+
+  <div class="pack-body">
+    <div class="pack-left">
+
+      <!-- Tags -->
+      <div class="pack-section">
+        <h3>Tags</h3>
+        <div class="pack-tags">
+          {% for tag in pack.tags %}
+          <a href="/search?tags={{ tag }}" class="tag">{{ tag }}</a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Agent Compatibility -->
+      {% if pack.agent_compat %}
+      <div class="pack-section">
+        <h3>Agent Compatibility</h3>
+        <div class="pack-tags">
+          {% for agent in pack.agent_compat %}
+          <span class="tag agent-tag">{{ agent }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- README / About -->
+      {% if pack.readme %}
+      <div class="pack-section pack-readme">
+        <h3>About</h3>
+        <div class="readme-body" id="readmeBody"></div>
+      </div>
+      {% endif %}
+
+      <!-- OS Compatibility -->
+      {% if pack.os_compat and pack.os_compat | reject("equalto", "any") | list %}
+      <div class="pack-section">
+        <h3>OS</h3>
+        <div class="pack-tags">
+          {% for os in pack.os_compat %}
+          {% if os != 'any' %}
+          <span class="tag os-tag">{{ os }}</span>
+          {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Model Compatibility -->
+      {% if pack.model_compat and pack.model_compat | reject("equalto", "any") | list %}
+      <div class="pack-section">
+        <h3>Model</h3>
+        <div class="pack-tags">
+          {% for m in pack.model_compat %}
+          {% if m != 'any' %}
+          <span class="tag model-tag">{{ m }}</span>
+          {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Dependencies -->
+      {% if pack.depends %}
+      <div class="pack-section">
+        <h3>Dependencies</h3>
+        <ul class="dep-list">
+          {% for dep in pack.depends %}
+          <li><code>{{ dep }}</code></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- Ratings -->
+      <div class="pack-section">
+        <h3>Ratings</h3>
+        {% if ratings %}
+        <div class="ratings-list">
+          {% for r in ratings %}
+          <div class="rating-row">
+            <span class="rating-score">{{ "★" * r.score }}{{ "☆" * (5 - r.score) }}</span>
+            <span class="rating-author">{{ r.author }}</span>
+            {% if r.comment %}<p class="rating-comment">{{ r.comment }}</p>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="no-ratings">No ratings yet.</p>
+        {% endif %}
+
+        {% if user %}
+        <div class="rate-form">
+          <h4>Rate this pack</h4>
+          <div class="star-picker" id="starPicker">
+            {% for i in range(1, 6) %}
+            <span class="star" data-score="{{ i }}">★</span>
+            {% endfor %}
+          </div>
+          <textarea id="rateComment" placeholder="Optional comment..." rows="2"></textarea>
+          <button onclick="submitRating('{{ pack.name }}')">Submit Rating</button>
+        </div>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <div class="pack-right">
+
+      <!-- Download box -->
+      <div class="download-box">
+        <h3>Download</h3>
+        <div class="download-actions">
+          {% if pack.bt_magnet %}
+          <a href="{{ pack.bt_magnet }}" class="btn-bt-dl">🧲 Human</a>
+          {% endif %}
+          <button onclick="copyPackMagnet()" class="btn-magnet-ai">🤖 AI Agent</button>
+          <a href="{{ pack.download_url }}" class="btn-direct-dl">↓ Direct Download</a>
+        </div>
+
+        <div class="install-guide">
+          <h4>Install (terminal)</h4>
+          <pre><code>curl -L "{{ pack.download_url }}" -o pack.tar.gz
+echo "{{ pack.hash_sha256 }}  pack.tar.gz" | sha256sum -c
+tar -xzf pack.tar.gz</code></pre>
+        </div>
+
+        <div class="hash-display">
+          <small>SHA256: <code>{{ pack.hash_sha256[:32] }}...</code></small>
+        </div>
+      </div>
+
+      <!-- Mirrors -->
+      <div class="mirrors-box">
+        <h3>Sources</h3>
+        <ul class="mirrors-list">
+          <li class="{{ 'alive' if not pack.dead_since else 'dead' }}">
+            {{ pack.download_url[:60] }}{% if pack.download_url|length > 60 %}…{% endif %}
+            <span class="mirror-status">{{ '✅' if not pack.dead_since else '❌' }}</span>
+          </li>
+          {% for m in mirrors %}
+          <li class="{{ 'alive' if m.alive else 'dead' }}">
+            {{ m.url[:60] }}{% if m.url|length > 60 %}…{% endif %}
+            <span class="mirror-status">{{ '✅' if m.alive else '⚠️' }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Comments / Discussion -->
+  <div class="comments-section">
+    <h3>💬 Discussion</h3>
+    <div id="commentsList" class="comments-list"></div>
+
+    {% if user %}
+    <div class="comment-form">
+      <textarea id="commentBody" rows="2" placeholder="Share your experience, ask a question…" maxlength="2000"></textarea>
+      <div class="comment-form-actions">
+        <button onclick="postComment('{{ pack.name }}')" id="commentSubmitBtn">Post</button>
+        <span id="commentStatus"></span>
+      </div>
+    </div>
+    {% else %}
+    <p class="comments-login-hint"><a href="/login">Log in</a> to join the discussion.</p>
+    {% endif %}
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+<script>
+const _mnemoMagnet = "mnemo://{{ pack.name }}@sha256:{{ pack.hash_sha256 }}?v={{ pack.version }}&tracker={{ request.base_url }}";
+
+{% if pack.readme %}
+const _readme = {{ pack.readme | tojson }};
+document.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('readmeBody');
+  if (el && typeof marked !== 'undefined') {
+    el.innerHTML = marked.parse(_readme);
+  }
+});
+{% endif %}
+async function copyPackMagnet() {
+  const btn = document.querySelector('.btn-magnet-ai');
+  btn.disabled = true;
+  try {
+    await navigator.clipboard.writeText(_mnemoMagnet);
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  } catch(e) {
+    btn.textContent = '✗ Error';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  }
+}
+function copyMagnet() {
+  navigator.clipboard.writeText(document.getElementById('magnetUrl').textContent);
+  const btn = document.querySelector('.btn-magnet-copy');
+  btn.textContent = '✅ Copied!';
+  setTimeout(() => btn.textContent = '🧲 Copy Magnet', 2000);
+}
+
+let selectedScore = 0;
+document.querySelectorAll('.star').forEach(star => {
+  star.addEventListener('click', () => {
+    selectedScore = parseInt(star.dataset.score);
+    document.querySelectorAll('.star').forEach((s, i) => {
+      s.style.color = i < selectedScore ? '#f0c040' : '#888';
+    });
+  });
+});
+
+// ── Comments ──────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function loadComments(packName) {
+  const resp = await fetch(`/api/pack/${packName}/comments?limit=100`);
+  if (!resp.ok) return;
+  const data = await resp.json();
+  const el = document.getElementById('commentsList');
+  if (!data.comments.length) {
+    el.innerHTML = '<p class="no-comments">No comments yet. Be the first!</p>';
+    return;
+  }
+  el.innerHTML = data.comments.map(c => `
+    <div class="comment-item" id="cmt-${c.id}">
+      <div class="comment-meta">
+        <strong class="comment-author">${escHtml(c.author)}</strong>
+        ${c.is_agent ? '<span class="agent-badge">🤖 agent</span>' : ''}
+        <span class="comment-time">${c.created_at.slice(0,16).replace('T',' ')}</span>
+        {% if user %}<button class="comment-delete-btn" onclick="deleteComment('{{ pack.name }}', ${c.id})" title="Delete">✕</button>{% endif %}
+      </div>
+      <div class="comment-body">${escHtml(c.body)}</div>
+    </div>
+  `).join('');
+}
+
+async function postComment(packName) {
+  const body = document.getElementById('commentBody').value.trim();
+  const status = document.getElementById('commentStatus');
+  const btn = document.getElementById('commentSubmitBtn');
+  if (!body) { status.textContent = '⚠ Empty message'; return; }
+  btn.disabled = true; status.textContent = '';
+  const resp = await fetch(`/api/pack/${packName}/comments`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({body})
+  });
+  if (resp.ok) {
+    document.getElementById('commentBody').value = '';
+    await loadComments(packName);
+  } else {
+    const err = await resp.json();
+    status.textContent = '✗ ' + (err.detail || 'Error');
+  }
+  btn.disabled = false;
+}
+
+async function deleteComment(packName, commentId) {
+  if (!confirm('Delete this comment?')) return;
+  const resp = await fetch(`/api/pack/${packName}/comments/${commentId}`, {method:'DELETE'});
+  if (resp.ok) document.getElementById(`cmt-${commentId}`)?.remove();
+}
+
+document.addEventListener('DOMContentLoaded', () => loadComments('{{ pack.name }}'));
+
+async function submitRating(packName) {
+  if (!selectedScore) { alert('Pick a score first'); return; }
+  const comment = document.getElementById('rateComment').value;
+  const resp = await fetch(`/api/pack/${packName}/rate`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({score: selectedScore, comment})
+  });
+  if (resp.ok) { location.reload(); }
+  else { alert('Rating failed: ' + (await resp.json()).detail); }
+}
+</script>
+{% endblock %}

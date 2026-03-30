@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Search — Mnemo{% endblock %}
+
+{% block content %}
+<div class="search-page">
+  <form class="search-form-full" action="/search" method="get">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search packs..." autofocus>
+    <input type="text" name="tags" value="{{ tags }}" placeholder="Filter by tags (comma-separated)">
+    <button type="submit">Search</button>
+  </form>
+
+  <div id="results" class="pack-list">
+    <div class="loading">Loading...</div>
+  </div>
+</div>
+
+<script>
+async function doSearch() {
+  const q = new URLSearchParams(window.location.search).get('q') || '';
+  const tags = new URLSearchParams(window.location.search).get('tags') || '';
+  if (!q && !tags) {
+    document.getElementById('results').innerHTML = '<p class="hint">Enter a query to search.</p>';
+    return;
+  }
+
+  const resp = await fetch(`/api/search?q=${encodeURIComponent(q)}&tags=${encodeURIComponent(tags)}&limit=50`);
+  const data = await resp.json();
+
+  if (!data.results.length) {
+    document.getElementById('results').innerHTML = '<p class="no-results">No packs found.</p>';
+    return;
+  }
+
+  document.getElementById('results').innerHTML = data.results.map(p => `
+    <div class="pack-row">
+      <div class="pack-main">
+        <a href="/pack/${p.name}" class="pack-name">${p.name}</a>
+        <span class="pack-version">v${p.version}</span>
+        <p class="pack-desc">${p.description.slice(0,120)}${p.description.length > 120 ? '…' : ''}</p>
+        <div class="pack-tags">
+          ${(p.tags||[]).map(t => `<a href="/search?tags=${t}" class="tag">${t}</a>`).join('')}
+          ${(p.agent_compat||[]).map(a => `<span class="tag agent-tag">${a}</span>`).join('')}
+        </div>
+      </div>
+      <div class="pack-meta">
+        <div class="pack-rating">${p.rating_avg ? '★ ' + p.rating_avg.toFixed(1) : '<span class="no-ratings">—</span>'}</div>
+        <div class="pack-downloads">↓ ${p.downloads_total || 0}</div>
+        <div class="pack-author">by ${p.author}</div>
+        <div class="pack-actions">
+          ${p.bt_magnet ? `<a href="${p.bt_magnet}" class="btn-bt" title="BitTorrent magnet">🧲 Human</a>` : ''}
+          <button onclick="copyMagnet('${p.name}', this)" class="btn-magnet-ai" title="Copy mnemo:// URI for AI agents">🤖 AI Agent</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  const count = document.createElement('p');
+  count.className = 'results-count';
+  count.textContent = `${data.total} pack${data.total !== 1 ? 's' : ''} found`;
+  document.getElementById('results').prepend(count);
+}
+
+doSearch();
+
+async function copyMagnet(name, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/resolve/' + name);
+    const d = await r.json();
+    await navigator.clipboard.writeText(d.magnet);
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  } catch(e) {
+    btn.textContent = '✗ Error';
+    setTimeout(() => { btn.textContent = '🤖 AI Agent'; btn.disabled = false; }, 2000);
+  }
+}
+</script>
+{% endblock %}

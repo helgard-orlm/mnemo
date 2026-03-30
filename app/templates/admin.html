@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — Mnemo{% endblock %}
+{% block content %}
+<div class="admin-wrap">
+
+  <div class="admin-header">
+    <h1>⚙ Admin Panel</h1>
+    <span class="admin-badge">Logged in as {{ user.username }}</span>
+  </div>
+
+  <!-- Stats cards -->
+  <div class="admin-stats" id="adminStats">
+    <div class="stat-card"><span class="stat-val" id="stat-users">—</span><span class="stat-lbl">Users</span></div>
+    <div class="stat-card"><span class="stat-val" id="stat-banned">—</span><span class="stat-lbl">Banned</span></div>
+    <div class="stat-card"><span class="stat-val" id="stat-packs">—</span><span class="stat-lbl">Live Packs</span></div>
+    <div class="stat-card"><span class="stat-val" id="stat-pending">—</span><span class="stat-lbl">Pending Review</span></div>
+    <div class="stat-card"><span class="stat-val" id="stat-dl">—</span><span class="stat-lbl">Downloads</span></div>
+    <div class="stat-card"><span class="stat-val" id="stat-tokens">—</span><span class="stat-lbl">Active Tokens</span></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="admin-tabs">
+    <button class="tab-btn active" onclick="showTab('users')">👥 Users</button>
+    <button class="tab-btn" onclick="showTab('packs')">📦 Packs</button>
+    <button class="tab-btn" onclick="showTab('feedback')" id="feedbackTabBtn">💬 Feedback</button>
+  </div>
+
+  <!-- Users tab -->
+  <div id="tab-users" class="tab-content">
+    <div class="tab-toolbar">
+      <input type="text" id="userSearch" placeholder="Filter by username..." oninput="filterUsers()">
+    </div>
+    <table class="admin-table" id="usersTable">
+      <thead><tr>
+        <th>ID</th><th>Avatar</th><th>Username</th><th>Auth</th>
+        <th>Packs</th><th>Joined</th><th>Admin</th><th>Banned</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="usersBody"></tbody>
+    </table>
+    <div class="table-footer" id="usersPager"></div>
+  </div>
+
+  <!-- Packs tab -->
+  <div id="tab-packs" class="tab-content" style="display:none">
+    <div class="tab-toolbar">
+      <select id="packStatusFilter" onchange="loadPacks()">
+        <option value="all">All packs</option>
+        <option value="live">Live only</option>
+        <option value="dead">Dead only</option>
+      </select>
+    </div>
+    <table class="admin-table" id="packsTable">
+      <thead><tr>
+        <th>ID</th><th>Name</th><th>Version</th><th>Author</th>
+        <th>Category</th><th>Status</th><th>Downloads</th><th>Published</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="packsBody"></tbody>
+    </table>
+    <div class="table-footer" id="packsPager"></div>
+  </div>
+
+  <!-- Feedback tab -->
+  <div id="tab-feedback" class="tab-content" style="display:none">
+    <div class="tab-toolbar">
+      <select id="fbStatusFilter" onchange="loadFeedback()">
+        <option value="all">All</option>
+        <option value="new">New</option>
+        <option value="resolved">Resolved</option>
+      </select>
+    </div>
+    <div id="feedbackList"></div>
+    <div class="table-footer" id="feedbackPager"></div>
+  </div>
+
+</div>
+
+<!-- Reject modal -->
+<div id="rejectModal" class="modal" style="display:none">
+  <div class="modal-box">
+    <h3>Reject Pack</h3>
+    <textarea id="rejectNote" placeholder="Reason..." rows="4"></textarea>
+    <div class="modal-actions">
+      <button class="btn-danger" onclick="confirmReject()">Reject</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<style>
+.admin-wrap { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.admin-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.admin-badge { background: var(--accent); color: #fff; padding: 3px 10px; border-radius: 12px; font-size: 13px; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+.stat-val { display: block; font-size: 26px; font-weight: 700; color: var(--accent); }
+.stat-lbl { font-size: 12px; color: var(--text2); }
+.admin-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.tab-btn { background: var(--bg2); border: 1px solid var(--border); padding: 7px 18px; border-radius: var(--radius); cursor: pointer; font-size: 14px; }
+.tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tab-toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+.tab-toolbar input, .tab-toolbar select { background: var(--bg2); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: var(--radius); font-size: 13px; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-table th { background: var(--bg2); padding: 8px 10px; text-align: left; border-bottom: 2px solid var(--border); }
+.admin-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-table tr:hover td { background: var(--bg2); }
+.avatar-sm { width: 24px; height: 24px; border-radius: 50%; }
+.badge-admin { background: #7c3aed; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-banned { background: #dc2626; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-ok { background: #16a34a; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-pending { background: #d97706; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-rejected { background: #dc2626; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.btn-sm { padding: 3px 9px; font-size: 12px; border-radius: var(--radius); border: 1px solid var(--border); cursor: pointer; background: var(--bg3); color: var(--text); }
+.btn-danger { background: #dc2626; color: #fff; border: none; padding: 6px 14px; border-radius: var(--radius); cursor: pointer; }
+.table-footer { margin-top: 10px; font-size: 13px; color: var(--text2); }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 999; }
+.modal-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; min-width: 320px; }
+.modal-box h3 { margin: 0 0 12px; }
+.modal-box textarea { width: 100%; background: var(--bg2); border: 1px solid var(--border); color: var(--text); padding: 8px; border-radius: var(--radius); resize: vertical; }
+.modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+/* Feedback */
+.fb-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+.fb-card.fb-new { border-left: 3px solid var(--accent); }
+.fb-card.fb-resolved { opacity: .65; }
+.fb-meta { font-size: 12px; color: var(--text2); margin-bottom: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+.fb-subject { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.fb-body { font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.fb-actions { display: flex; gap: 8px; margin-top: 10px; }
+.badge-new { background: var(--accent); color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+.badge-resolved { background: #16a34a; color: #fff; padding: 1px 7px; border-radius: 10px; font-size: 11px; }
+</style>
+
+<script>
+let _rejectPackId = null;
+
+// ── load stats ──────────────────────────────────────────────────────────
+async function loadStats() {
+  const d = await fetch('/api/admin/stats').then(r => r.json());
+  document.getElementById('stat-users').textContent = d.total_users;
+  document.getElementById('stat-banned').textContent = d.banned_users;
+  document.getElementById('stat-packs').textContent = d.live_packs;
+  document.getElementById('stat-pending').textContent = d.pending_moderation;
+  document.getElementById('stat-dl').textContent = d.total_downloads;
+  document.getElementById('stat-tokens').textContent = d.active_api_tokens;
+}
+
+// ── tabs ────────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).style.display = '';
+  event.target.classList.add('active');
+  if (name === 'users') loadUsers();
+  if (name === 'packs') loadPacks();
+  if (name === 'feedback') loadFeedback();
+}
+
+// ── users ───────────────────────────────────────────────────────────────
+let _allUsers = [];
+async function loadUsers() {
+  const d = await fetch('/api/admin/users?limit=200').then(r => r.json());
+  _allUsers = d.users;
+  renderUsers(_allUsers);
+  document.getElementById('usersPager').textContent = `${d.total} users total`;
+}
+
+function filterUsers() {
+  const q = document.getElementById('userSearch').value.toLowerCase();
+  renderUsers(_allUsers.filter(u => u.username.toLowerCase().includes(q)));
+}
+
+function renderUsers(users) {
+  const tbody = document.getElementById('usersBody');
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td>${u.id}</td>
+      <td>${u.avatar_url ? `<img src="${u.avatar_url}" class="avatar-sm">` : '—'}</td>
+      <td><a href="https://github.com/${u.username}" target="_blank">${u.username}</a></td>
+      <td>${u.auth_provider || 'github'}</td>
+      <td>${u.pack_count}</td>
+      <td>${u.created_at ? u.created_at.slice(0,10) : '—'}</td>
+      <td>${u.is_admin ? '<span class="badge-admin">admin</span>' : ''}</td>
+      <td>${u.is_banned ? '<span class="badge-banned">banned</span>' : '<span class="badge-ok">ok</span>'}</td>
+      <td>
+        ${!u.is_admin ? `<button class="btn-sm" onclick="toggleBan(${u.id}, ${u.is_banned})">${u.is_banned ? 'Unban' : 'Ban'}</button>` : ''}
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function toggleBan(uid, currentBanned) {
+  if (!confirm(currentBanned ? 'Unban this user?' : 'Ban this user?')) return;
+  await fetch(`/api/admin/users/${uid}/ban`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({banned: !currentBanned})
+  });
+  loadUsers();
+  loadStats();
+}
+
+// ── packs ───────────────────────────────────────────────────────────────
+async function loadPacks() {
+  const status = document.getElementById('packStatusFilter').value;
+  const d = await fetch(`/api/admin/packs?limit=200&status=${status}`).then(r => r.json());
+  const tbody = document.getElementById('packsBody');
+  tbody.innerHTML = d.packs.map(p => {
+    const modBadge = p.mod_status === 'approved' ? `<span class="badge-ok">approved</span>`
+      : p.mod_status === 'rejected' ? `<span class="badge-rejected">rejected</span>`
+      : `<span class="badge-pending">pending</span>`;
+    const dead = p.dead_since ? ' <span class="badge-banned">dead</span>' : '';
+    return `<tr>
+      <td>${p.id}</td>
+      <td><a href="/pack/${p.name}">${p.name}</a>${dead}</td>
+      <td>${p.version}</td>
+      <td>${p.author}</td>
+      <td>${p.category}</td>
+      <td>${modBadge}</td>
+      <td>${p.downloads}</td>
+      <td>${p.published_at ? p.published_at.slice(0,10) : '—'}</td>
+      <td style="display:flex;gap:4px;flex-wrap:wrap">
+        ${p.mod_status !== 'approved' ? `<button class="btn-sm" onclick="approvePack(${p.id})">✓ Approve</button>` : ''}
+        ${p.mod_status !== 'rejected' ? `<button class="btn-sm btn-danger" onclick="openReject(${p.id})">✗ Reject</button>` : ''}
+        <button class="btn-sm btn-danger" onclick="deletePack(${p.id}, '${p.name}')">🗑 Delete</button>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('packsPager').textContent = `${d.total} packs total`;
+}
+
+async function approvePack(id) {
+  await fetch(`/api/admin/packs/${id}/approve`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+  });
+  loadPacks();
+}
+
+function openReject(id) {
+  _rejectPackId = id;
+  document.getElementById('rejectNote').value = '';
+  document.getElementById('rejectModal').style.display = 'flex';
+}
+
+async function confirmReject() {
+  const note = document.getElementById('rejectNote').value;
+  await fetch(`/api/admin/packs/${_rejectPackId}/reject`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({note})
+  });
+  closeModal();
+  loadPacks();
+}
+
+function closeModal() {
+  document.getElementById('rejectModal').style.display = 'none';
+}
+
+async function deletePack(id, name) {
+  if (!confirm(`Hard-delete pack "${name}"? This cannot be undone.`)) return;
+  const r = await fetch(`/api/admin/packs/${id}/delete`, {method: 'POST'});
+  const d = await r.json();
+  if (r.ok) { loadPacks(); loadStats(); }
+  else alert(d.detail || 'Error');
+}
+
+// ── Feedback ──────────────────────────────────────────────────────────────
+async function loadFeedback() {
+  const status = document.getElementById('fbStatusFilter').value;
+  const r = await fetch(`/api/feedback?status=${status}&limit=50`);
+  const d = await r.json();
+  const el = document.getElementById('feedbackList');
+  const pager = document.getElementById('feedbackPager');
+  if (!d.items || !d.items.length) {
+    el.innerHTML = '<p style="color:var(--text2);font-size:13px">No feedback yet.</p>';
+    pager.textContent = '';
+    return;
+  }
+  // Update tab badge
+  const newCount = d.items.filter(f => f.status === 'new').length;
+  const tabBtn = document.getElementById('feedbackTabBtn');
+  tabBtn.textContent = newCount ? `💬 Feedback (${newCount})` : '💬 Feedback';
+
+  el.innerHTML = d.items.map(f => `
+    <div class="fb-card fb-${f.status}" id="fb-${f.id}">
+      <div class="fb-meta">
+        <span class="badge-${f.status}">${f.status}</span>
+        <span>from <strong>${escHtml(f.author)}</strong></span>
+        ${f.pack_name ? `<span>pack: <a href="/pack/${escHtml(f.pack_name)}">${escHtml(f.pack_name)}</a></span>` : ''}
+        ${f.email ? `<span>📧 ${escHtml(f.email)}</span>` : ''}
+        <span>${f.created_at.slice(0,16).replace('T',' ')}</span>
+      </div>
+      <div class="fb-subject">${escHtml(f.subject)}</div>
+      <div class="fb-body">${escHtml(f.body)}</div>
+      <div class="fb-actions">
+        ${f.status === 'new' ? `<button class="btn-sm" onclick="fbResolve(${f.id})">✔ Mark Resolved</button>` : ''}
+        <button class="btn-sm btn-danger" onclick="fbDelete(${f.id})">🗑 Delete</button>
+      </div>
+    </div>
+  `).join('');
+  pager.textContent = `${d.total} message(s)`;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function fbResolve(id) {
+  const r = await fetch(`/api/feedback/${id}/resolve`, {method:'POST'});
+  if (r.ok) loadFeedback();
+}
+
+async function fbDelete(id) {
+  if (!confirm('Delete this feedback?')) return;
+  const r = await fetch(`/api/feedback/${id}`, {method:'DELETE'});
+  if (r.ok) { document.getElementById(`fb-${id}`)?.remove(); }
+}
+
+// ── init ─────────────────────────────────────────────────────────────────
+loadStats();
+loadUsers();
+</script>
+{% endblock %}
